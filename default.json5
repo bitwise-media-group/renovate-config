@@ -114,6 +114,25 @@
         "# renovate: datasource=(?<datasource>[a-zA-Z0-9-._]+?) depName=(?<depName>[^\\s]+?)(?: (?:lookupName|packageName)=(?<packageName>[^\\s]+?))?(?: versioning=(?<versioning>[^\\s]+?))?(?: registryUrl=(?<registryUrl>[^\\s]+?))?\\s(?:ENV|ARG)\\s+[A-Za-z0-9_]+?_RELEASE[ =][\"']?(?<currentValue>[^\\s\"']+?)[\"']?\\s+(?:ENV|ARG)\\s+[A-Za-z0-9_]+?_SHA256(?:_[A-Za-z0-9]+?)?[ =][\"']?(?<currentDigest>[a-fA-F0-9]{64})[\"']?\\s",
       ],
     },
+    // Terraform module sources pinned to a commit, with the release tag it is in a
+    // trailing comment — the same convention as SHA-pinned GitHub Actions:
+    //
+    //   source = "git::https://github.com/<owner>/<repo>.git//modules/application?ref=<40-hex commit>" # v0.1.0
+    //
+    // The built-in terraform manager sees only the bare commit and cannot update it,
+    // which is how every application stayed on a pre-release commit of its cluster
+    // module's modules/application. This reads the tag from the comment and rewrites
+    // the commit and the comment together to the newest tag's. The tag must be the
+    // repo's full release tag (vX.Y.Z), and must name the commit pinned beside it.
+    {
+      customType: "regex",
+      description: "Update commit-pinned terraform git module sources from the release tag in their trailing comment",
+      managerFilePatterns: ["**/*.tf"],
+      matchStrings: [
+        "source\\s*=\\s*\"git::https://github\\.com/(?<depName>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\\.git)?(?://[^?\"\\s]*)?\\?ref=(?<currentDigest>[0-9a-f]{40})\"\\s*#\\s*(?<currentValue>v\\d+\\.\\d+\\.\\d+)",
+      ],
+      datasourceTemplate: "github-tags",
+    },
   ],
   packageRules: [
     // Every `mise install` in a post-upgrade task names only the tools it needs and passes
